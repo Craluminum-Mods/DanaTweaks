@@ -1,5 +1,6 @@
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
 
 namespace DanaTweaks;
 
@@ -30,11 +31,31 @@ public class BlockBehaviorDropVinesAnyway : BlockBehavior
 
         if (!brokenByPlayer)
         {
-            block.OnBlockBroken(world, pos, null);
+            Block newBlock = world.BlockAccessor.GetBlock(pos, BlockLayersAccess.Solid);
+            if (newBlock.Id == 0)
+            {
+                block.OnBlockBroken(world, pos, null);
+            }
+            else if (newBlock is not BlockVines)
+            {
+                // The vine was replaced (e.g. by ground storage) and the new block is already in the world.
+                // OnBlockBroken would set it to air and leave its block entity behind, so only drop the vine.
+                DropVine(world, pos);
+            }
         }
 
         brokenByPlayer = false;
 
         base.OnBlockRemoved(world, pos, ref handling);
+    }
+
+    private void DropVine(IWorldAccessor world, BlockPos pos)
+    {
+        if (world.Side != EnumAppSide.Server) return;
+
+        foreach (ItemStack stack in block.GetDrops(world, pos, null) ?? [])
+        {
+            world.SpawnItemEntity(stack.Clone(), pos);
+        }
     }
 }
